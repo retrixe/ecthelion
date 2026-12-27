@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 const {existsSync} = require(`fs`);
-const {createRequire, register} = require(`module`);
+const {createRequire, register, registerHooks} = require(`module`);
 const {resolve} = require(`path`);
 const {pathToFileURL} = require(`url`);
 
-const relPnpApiPath = "../../../.pnp.cjs";
+const relPnpApiPath = "../../../../.pnp.cjs";
 
 const absPnpApiPath = resolve(__dirname, relPnpApiPath);
 const absUserWrapperPath = resolve(__dirname, `./sdk.user.cjs`);
@@ -16,10 +16,13 @@ const isPnpLoaderEnabled = existsSync(absPnpLoaderPath);
 
 if (existsSync(absPnpApiPath)) {
   if (!process.versions.pnp) {
-    // Setup the environment to be able to require prettier
+    // Setup the environment to be able to require oxlint-tsgolint/bin/tsgolint.js
     require(absPnpApiPath).setup();
     if (isPnpLoaderEnabled && register) {
       register(pathToFileURL(absPnpLoaderPath));
+    } else if (isPnpLoaderEnabled && registerHooks) {
+      // Without `module.register`, the loader registers its hooks when evaluated
+      require(absPnpLoaderPath);
     }
   }
 }
@@ -28,5 +31,5 @@ const wrapWithUserWrapper = existsSync(absUserWrapperPath)
   ? exports => absRequire(absUserWrapperPath)(exports)
   : exports => exports;
 
-// Defer to the real prettier your application uses
-module.exports = wrapWithUserWrapper(absRequire(`prettier`));
+// Defer to the real oxlint-tsgolint/bin/tsgolint.js your application uses
+module.exports = wrapWithUserWrapper(absRequire(`oxlint-tsgolint/bin/tsgolint.js`));

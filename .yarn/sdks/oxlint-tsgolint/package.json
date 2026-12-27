@@ -1,0 +1,8 @@
+{
+  "name": "oxlint-tsgolint",
+  "version": "7.1.2000-sdk",
+  "type": "commonjs",
+  "bin": {
+    "tsgolint": "./bin/tsgolint.js"
+  }
+}

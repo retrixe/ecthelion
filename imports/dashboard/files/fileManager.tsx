@@ -21,12 +21,12 @@ import {
 } from '@mui/material'
 import { useRouter } from 'next/router'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+
 import ConnectionFailure from '../../errors/connectionFailure'
 import Message from '../../helpers/message'
 import Title from '../../helpers/title'
 import useKy from '../../helpers/useKy'
 import useOctyneData from '../useOctyneData'
-
 import DynamicEditor from './dynamicEditor'
 import FileList, { type File } from './fileList'
 import { archiveRegex, joinPath, normalisePath, parentPath, uploadFormData } from './fileUtils'
@@ -190,6 +190,7 @@ const FileManager = (props: {
   // Load any file in path.
   useEffect(() => {
     // Remove any file if the path loses ?file, so going back closes the editor.
+    // oxlint-disable-next-line react/set-state-in-effect
     if (file?.name !== undefined && filename !== file.name) setFile(null)
     if (download && filename !== download) setDownload('')
     if (filename === '') return setFile({ name: '', content: '' }) // Create a new empty file.

@@ -10,6 +10,7 @@ import {
   Typography,
 } from '@mui/material'
 import React from 'react'
+
 import { defaultOctyneConfig } from './octyneConfig'
 
 const WebUiConfigAccordionInternal = ({

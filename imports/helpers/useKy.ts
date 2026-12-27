@@ -1,5 +1,6 @@
 import ky from 'ky'
-import type { KyInstance } from 'ky/distribution/types/ky'
+import type { KyInstance } from 'ky'
+
 import config from '../config'
 
 const nodes: Record<string, string> = config.nodes ?? {}

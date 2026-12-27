@@ -1,7 +1,6 @@
 import Close from '@mui/icons-material/Close'
 import PlayArrow from '@mui/icons-material/PlayArrow'
 import Stop from '@mui/icons-material/Stop'
-
 import Storage from '@mui/icons-material/Storage'
 import Terminal from '@mui/icons-material/Terminal'
 import {
@@ -15,6 +14,7 @@ import {
 } from '@mui/material'
 import { useRouter } from 'next/router'
 import React from 'react'
+
 import UnstyledLink from '../helpers/unstyledLink'
 import type { ExtraServerInfo } from './serverList'
 

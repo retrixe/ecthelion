@@ -70,8 +70,7 @@ Create a `config.json` in the top level of the project and then add the followin
 - The `ip` field is required, while `nodes`, `basePath` and `enableCookieAuth` are optional.
 - If Octyne is hosted under the same domain/IP address as Ecthelion, you can use a relative URL like `/octyne` or `/octyne/api`.
 - Absolute URLs to Octyne should be accessible to users (make sure Octyne is port forwarded), and are in the format of `http[s]://<ip address or domain name>[:<port>][/<sub-URL if using nginx/apache to reverse proxy>]`, e.g. `http://43.12.45.32:42069` or `https://console.myserver.com/octyne`. The URL should also not end with `/`!
-- Cookie authentication is more secure, but it requires Octyne v1.1+, and Ecthelion + Octyne nodes must be under a single domain / IP address!
-
+- Cookie authentication is more secure, but it requires Octyne v1.1+, and Ecthelion + Octyne nodes must be under a single domain / IP address!\
   To achieve this, you can use a reverse proxy like nginx or Apache. [The Octyne documentation has sample configs for both.](https://github.com/retrixe/octyne#https-setup)
 - It is possible to point Ecthelion to an Octyne v1.4+ Web UI port instead of an API port, by adding `/api` to the end of the URL.
 - Supported colors include: `amber, blue, blueGrey, brown, cyan, deepOrange, deepPurple, green, grey, indigo, lightBlue, lightGreen, lime, orange, pink, purple, red, teal, yellow`

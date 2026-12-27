@@ -1,0 +1,9 @@
+{
+  "$schema": "./.yarn/unplugged/oxfmt-virtual-9969bcfbc4/node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [".yarn"],
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "arrowParens": "avoid",
+  "sortImports": {}
+}

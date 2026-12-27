@@ -11,7 +11,7 @@ import {
   Select,
   TextField,
 } from '@mui/material'
-import type { KyInstance } from 'ky/distribution/types/ky'
+import type { KyInstance } from 'ky'
 import React, { useState } from 'react'
 
 const MassActionDialog = ({

@@ -3,6 +3,7 @@ import createEmotionServer from '@emotion/server/create-instance'
 import type { AppProps } from 'next/app'
 import Document, { Head, Html, Main, NextScript } from 'next/document'
 import React from 'react'
+
 import config from '../imports/config'
 import manifest from '../public/manifest.json'
 

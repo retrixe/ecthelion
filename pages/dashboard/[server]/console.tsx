@@ -2,6 +2,7 @@ import ArrowForward from '@mui/icons-material/ArrowForward'
 import { IconButton, Paper, TextField, Typography, useTheme } from '@mui/material'
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import stripAnsi from 'strip-ansi'
+
 import ConsoleButtons from '../../../imports/dashboard/console/consoleButtons'
 import ConsoleView from '../../../imports/dashboard/console/consoleView'
 import DashboardLayout from '../../../imports/dashboard/dashboardLayout'
@@ -99,7 +100,7 @@ const Console = ({
   const id = useRef(0)
   const [ws, setWs] = useState<WebSocket | null>(null)
   const [listening, setListening] = useState<boolean | null>(null)
-  const [consoleText, setConsole] = useState([{ id: id.current, text: '[Ecthelion] Loading...' }])
+  const [consoleText, setConsole] = useState([{ id: 0, text: '[Ecthelion] Loading...' }])
 
   const buffer = useRef<{ id: number; text: string }[]>([])
   useInterval(() => {
@@ -210,6 +211,7 @@ const Console = ({
   useEffect(() => {
     if (!ws) {
       const ignore = { current: false } // Required to handle React.StrictMode correctly.
+      // oxlint-disable-next-line react/set-state-in-effect
       connectToServer(ignore).catch(console.error)
       return () => {
         ignore.current = true

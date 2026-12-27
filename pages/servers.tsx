@@ -4,6 +4,7 @@ import Logout from '@mui/icons-material/Logout'
 import Settings from '@mui/icons-material/Settings'
 import { IconButton, Tooltip, Typography } from '@mui/material'
 import React, { useState } from 'react'
+
 import config from '../imports/config'
 import AuthFailure from '../imports/errors/authFailure'
 import ConnectionFailure from '../imports/errors/connectionFailure'

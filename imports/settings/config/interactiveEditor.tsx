@@ -2,6 +2,7 @@ import { Button, LinearProgress, Typography } from '@mui/material'
 import CommentJSON from 'comment-json'
 import { isEqual } from 'lodash'
 import React, { useCallback, useEffect, useState } from 'react'
+
 import AddServerConfigAccordion from './addServerAccordion'
 import EditServerConfigAccordion from './editServerAccordion'
 import GeneralConfigAccordion from './generalAccordion'
@@ -153,6 +154,7 @@ const InteractiveConfigEditor = (props: {
       .catch(console.error)
   }
 
+  // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => loadStateFromJSON(), [loadStateFromJSON])
 
   return (

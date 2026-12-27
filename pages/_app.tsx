@@ -1,11 +1,12 @@
 import createCache from '@emotion/cache'
 import { CacheProvider, type EmotionCache } from '@emotion/react'
-import CssBaseline from '@mui/material/CssBaseline'
 import * as colors from '@mui/material/colors'
+import CssBaseline from '@mui/material/CssBaseline'
 import { type ColorSystemOptions, createTheme, ThemeProvider } from '@mui/material/styles'
 import type { AppProps } from 'next/app'
 import Head from 'next/head'
 import React from 'react'
+
 import localStorageManager from '../imports/helpers/localStorageManager'
 import defaultTheme, { type Colors, defaultThemeOptions } from '../imports/theme'
 
@@ -30,6 +31,7 @@ export default function MyApp(
     const squareCorners = localStorage.getItem('ecthelion:square-corners') === 'true'
 
     // If no square corners and no color theme...
+    // oxlint-disable-next-line react/set-state-in-effect
     if (!squareCorners && !themeColor) return setCurrentTheme(defaultTheme)
     const newThemeOptions = { ...defaultThemeOptions }
 

@@ -16,9 +16,7 @@
       "request": "launch",
       "name": "Next: Node",
       "runtimeExecutable": "next",
-      "runtimeArgs": [
-        "--inspect"
-      ],
+      "runtimeArgs": ["--inspect"],
       "port": 9229
     },
     {
@@ -26,9 +24,7 @@
       "request": "launch",
       "name": "Next: Node (Integrated Terminal)",
       "runtimeExecutable": "next",
-      "runtimeArgs": [
-        "--inspect"
-      ],
+      "runtimeArgs": ["--inspect"],
       "port": 9229,
       "console": "integratedTerminal"
     }
@@ -36,10 +32,7 @@
   "compounds": [
     {
       "name": "Next: Full",
-      "configurations": [
-        "Next: Node (Integrated Terminal)",
-        "Next: Chrome"
-      ]
+      "configurations": ["Next: Node (Integrated Terminal)", "Next: Chrome"]
     }
   ]
 }

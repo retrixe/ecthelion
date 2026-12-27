@@ -1,5 +1,6 @@
 import { type CssVarsThemeOptions, createTheme, type ThemeOptions } from '@mui/material'
 import * as colors from '@mui/material/colors'
+
 import config from './config'
 
 export const black = { main: '#000000', dark: '#000000' }
