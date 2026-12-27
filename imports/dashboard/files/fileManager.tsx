@@ -140,18 +140,20 @@ const FileManager = (props: {
     })().catch((e: unknown) => {
       console.error(e)
       setMessage(`Failed to fetch files: ${errorMessage(e)}`)
+      setFiles(null)
+      setFilesSelected([])
       setFetching(false)
     })
   }, [path, ky, server, updatePath, setAuthenticated, setServerExists])
 
-  const prevPath = useRef(path)
+  const prevPath = useRef<string | null>(null)
   // Fetch files.
   useEffect(() => {
-    if (server && (path !== prevPath.current || files === null)) {
+    if (server && path !== prevPath.current) {
+      prevPath.current = path
       fetchFiles()
     }
-    prevPath.current = path
-  }, [fetchFiles, path, files, server])
+  }, [fetchFiles, path, server])
 
   useEffect(() => {
     if (typeof window === 'undefined' || file) return
