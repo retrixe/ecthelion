@@ -4,10 +4,8 @@ import React from 'react'
 
 const UploadButton = ({
   uploadFiles,
-  disabled,
 }: {
   uploadFiles: (files: FileList) => void
-  disabled: boolean
 }): React.JSX.Element => {
   return (
     <>
@@ -25,7 +23,7 @@ const UploadButton = ({
       />
       <Tooltip title='Upload Files'>
         <label htmlFor='icon-button-file'>
-          <IconButton aria-label='upload files' disabled={disabled} component='span'>
+          <IconButton aria-label='upload files' component='span'>
             <CloudUpload />
           </IconButton>
         </label>

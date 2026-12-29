@@ -23,11 +23,13 @@ export const uploadFormData = async (
 ): Promise<{ status: number; body: string }> =>
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.upload.addEventListener('progress', e => onProgress(e.loaded / e.total))
+    xhr.upload.addEventListener('progress', e => {
+      if (e.total > 0) onProgress(e.loaded / e.total)
+    })
     xhr.onreadystatechange = () => {
       if (xhr.readyState === 4) {
         if (xhr.status !== 0) resolve({ status: xhr.status, body: xhr.responseText })
-        else reject(new Error(xhr.statusText))
+        else reject(new Error(xhr.statusText || 'Upload failed!'))
       }
     }
     xhr.open('POST', url, true)

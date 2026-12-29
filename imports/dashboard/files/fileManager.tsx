@@ -32,9 +32,11 @@ import FileList, { type File } from './fileList'
 import { archiveRegex, joinPath, normalisePath, parentPath, uploadFormData } from './fileUtils'
 import FolderCreationDialog from './folderCreationDialog'
 import MassActionDialog from './massActionDialog'
+import { type ArchiveType, type MassAction, compressFiles, modifyFiles } from './massActions'
 import ModifyFileDialog from './modifyFileDialog'
 import Overlay from './overlay'
 import UploadButton from './uploadButton'
+import useFileTasks from './useFileTasks'
 
 const euc: (uriComponent: string | number | boolean) => string =
   typeof encodeURIComponent === 'function' ? encodeURIComponent : e => e.toString()
@@ -59,7 +61,7 @@ const FileManager = (props: {
   const [search, setSearch] = useState<string | null>(null)
   const [searchApplies, setSearchApplies] = useState(true)
 
-  const [overlay, setOverlay] = useState<string | { text: string; progress: number }>('')
+  const { tasks, run, dismiss } = useFileTasks()
   const [message, setMessage] = useState('')
   const [fetching, setFetching] = useState(true)
   const [error, setError] = // prettier-ignore
@@ -67,6 +69,7 @@ const FileManager = (props: {
 
   const [files, setFiles] = useState<File[] | null>(null)
   const [filesSelected, setFilesSelected] = useState<string[]>([])
+  const [deleting, setDeleting] = useState<string[]>([])
   const [file, setFile] = useState<{ name: string; content: string } | null>(null)
 
   const [download, setDownload] = useState('')
@@ -110,50 +113,88 @@ const FileManager = (props: {
 
   // Used to fetch files.
   const { setAuthenticated, setServerExists } = props
-  const fetchFiles = useCallback(() => {
-    ;(async () => {
-      setFetching(true) // TODO: Make it show up after 1.0 seconds.(resolve => setTimeout(resolve, 5000))
-      setError(null)
-      const files = await ky
-        .get(`server/${server}/files?path=${euc(path)}`)
-        .json<{ error?: string; contents?: File[] }>()
-      if (files.error === 'This server does not exist!') setServerExists(false)
-      else if (files.error === 'You are not authenticated to access this resource!')
-        setAuthenticated(false)
-      else if (files.error === 'The folder requested is outside the server!')
-        setError('outsideServerDir')
-      else if (files.error === 'This folder does not exist!') setError('folderNotExist')
-      else if (files.error === 'This is not a folder!') {
-        return updatePath(
-          parentPath(path),
-          path
-            .substring(0, path.length - 1)
-            .split('/')
-            .pop(),
-          true,
-        )
-      } else if (files.contents) {
-        setFiles(files.contents)
-        setFilesSelected([])
-      }
-      setFetching(false)
-    })().catch((e: unknown) => {
-      console.error(e)
-      setMessage(`Failed to fetch files: ${errorMessage(e)}`)
-      setFiles(null)
-      setFilesSelected([])
-      setFetching(false)
-    })
-  }, [path, ky, server, updatePath, setAuthenticated, setServerExists])
+  const currentFolder = useRef<{ path: string; refresh: () => void } | null>(null)
+  const latestFetch = useRef(0)
+  const refreshPending = useRef(false)
+  const fetchFiles = useCallback(
+    (background = false) => {
+      if (path !== currentFolder.current?.path) return
+      const requestId = ++latestFetch.current
+      ;(async () => {
+        if (!background) {
+          setFetching(true)
+          setFilesSelected([])
+        }
+        setError(null)
+        const files = await ky
+          .get(`server/${server}/files?path=${euc(path)}`)
+          .json<{ error?: string; contents?: File[] }>()
+        if (requestId !== latestFetch.current) return
+        if (files.error === 'This server does not exist!') setServerExists(false)
+        else if (files.error === 'You are not authenticated to access this resource!')
+          setAuthenticated(false)
+        else if (files.error === 'The folder requested is outside the server!')
+          setError('outsideServerDir')
+        else if (files.error === 'This folder does not exist!') setError('folderNotExist')
+        else if (files.error === 'This is not a folder!') {
+          return updatePath(
+            parentPath(path),
+            path
+              .substring(0, path.length - 1)
+              .split('/')
+              .pop(),
+            true,
+          )
+        } else if (files.contents) {
+          const contents = files.contents
+          setFiles(contents)
+          // A completed task should not clear a newer selection.
+          if (background)
+            setFilesSelected(selected =>
+              selected.filter(name => contents.some(f => f.name === name)),
+            )
+        }
+        if (!background) setFetching(false)
+      })().catch((e: unknown) => {
+        if (requestId !== latestFetch.current) return
+        console.error(e)
+        setMessage(`Failed to fetch files: ${errorMessage(e)}`)
+        if (!background) {
+          setFiles(null)
+          setFilesSelected([])
+          setFetching(false)
+        }
+      })
+    },
+    [path, ky, server, updatePath, setAuthenticated, setServerExists],
+  )
 
-  const prevPath = useRef<string | null>(null)
-  // Fetch files.
+  useEffect(
+    () => () => {
+      currentFolder.current = null
+      latestFetch.current++
+    },
+    [],
+  )
+
+  // Defer background refreshes while a foreground request, editor or download is open.
   useEffect(() => {
-    if (server && path !== prevPath.current) {
-      prevPath.current = path
-      fetchFiles()
+    const changed = path !== currentFolder.current?.path
+    const refresh = () => {
+      refreshPending.current = fetching || filename !== undefined
+      if (!refreshPending.current) fetchFiles(true)
     }
-  }, [fetchFiles, path, server])
+    currentFolder.current = { path, refresh }
+    if (server && changed) {
+      refreshPending.current = false
+      fetchFiles()
+    } else if (refreshPending.current) refresh()
+  }, [fetchFiles, path, server, fetching, filename])
+
+  const refreshAffectedFolder = (target = path): void => {
+    const folder = currentFolder.current
+    if (folder && (folder.path === path || folder.path === target)) folder.refresh()
+  }
 
   useEffect(() => {
     if (typeof window === 'undefined' || file) return
@@ -192,15 +233,13 @@ const FileManager = (props: {
   // Load any file in path.
   useEffect(() => {
     // Remove any file if the path loses ?file, so going back closes the editor.
-    // oxlint-disable-next-line react/set-state-in-effect
-    if (file?.name !== undefined && filename !== file.name) setFile(null)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the editor in sync with browser history.
+    if (file?.name !== undefined && filename !== file.name) setFile(null) // oxlint-disable-line react/set-state-in-effect
     if (download && filename !== download) setDownload('')
     if (filename === '') return setFile({ name: '', content: '' }) // Create a new empty file.
     if (filename === undefined) return // No file defined, do nothing.
     // We need info about the current files, else we can't load the file.
-    // This won't overwrite the editor because `files` never changes outside actions.
-    // When an editor is open, no actions can be performed, so this is not a problem.
-    if (!files) return
+    if (!files || filename === file?.name) return
     // Check if the file exists, and depending on its metadata, act accordingly.
     const fileInf = files.find(f => f.name === filename)
     if (!fileInf) {
@@ -260,100 +299,61 @@ const FileManager = (props: {
       setFetching(false)
     }
   }
-  const handleFilesDelete = async (): Promise<void> => {
+  const handleMassAction = (
+    action: MassAction,
+    destination = '',
+    archiveType: ArchiveType = 'zip',
+  ): void => {
     setMassActionMenuOpen(null)
-    setOverlay(`Deleting ${filesSelected.length} files.`)
-    try {
-      const operations = filesSelected.map(file => ({ operation: 'rm', path: path + file }))
-      const res = await ky.patch(`server/${server}/files?path=..`, { json: { operations } })
-      if (res.ok) {
-        setMessage('Deleted all files successfully!')
-        setOverlay('')
-        fetchFiles()
-        return
-      } else if (res.status !== 404) {
-        const errors = await res.json<{ errors?: { index: number; message: string }[] }>()
-        if (errors.errors?.length === 1) {
-          setMessage(`Error deleting files: ${errors.errors[0].message}`)
-          setOverlay('')
-        } else {
-          setMessage('Critical error deleting files: Check browser console for info!')
-          setOverlay('')
-          fetchFiles()
-          console.error(errors.errors)
-        }
-        return
-      }
-    } catch (e) {
-      setMessage(`Error deleting files: ${errorMessage(e)}`)
-      setOverlay('')
-      fetchFiles()
-      return
+    setMassActionDialogOpen(false)
+    if (!server || !filesSelected.length) return
+    const selection = { ky, server, path, files: filesSelected }
+    setFilesSelected([])
+    const count = filesSelected.length === 1 ? filesSelected[0] : `${filesSelected.length} files`
+    const archive = `${path}${destination}.${archiveType}`
+    const removed = action === 'delete' ? filesSelected.map(file => path + file) : []
+    if (removed.length) setDeleting(current => [...current, ...removed])
+    const labels = {
+      move: `Moving ${count} to ${destination}`,
+      copy: `Copying ${count} to ${destination}`,
+      delete: `Deleting ${count} from ${path}`,
+      compress: `Compressing ${count} into ${archive}`,
     }
-
-    // Fallback to non-transactional API
-    let total = filesSelected.length
-    setOverlay({ text: `Deleting ${total} out of ${filesSelected.length} files.`, progress: 0 })
-    const ops = []
-    for (const file of filesSelected) {
-      // setOverlay('Deleting ' + file)
-      // Save the file.
-      ops.push(
-        ky
-          .delete(`server/${server}/file?path=${euc(path + file)}`)
-          .then(async r => {
-            if (r.status !== 200) {
-              setMessage(`Error deleting ${file}\n${(await r.json<{ error: string }>()).error}`)
-            } else {
-              const progress = ((filesSelected.length - total) * 100) / filesSelected.length
-              setOverlay({
-                text: `Deleting ${--total} out of ${filesSelected.length} files.`,
-                progress,
-              })
-            }
-            // eslint-disable-next-line promise/always-return -- false positive
-            if (localStorage.getItem('ecthelion:logAsyncMassActions'))
-              console.log('Deleted ' + file)
-          })
-          .catch((e: unknown) => setMessage(`Error deleting ${file}\n${errorMessage(e)}`)),
-      )
-    }
-    Promise.allSettled(ops)
+    run(action, labels[action], (update, signal) =>
+      action === 'compress'
+        ? compressFiles(selection, archive, archiveType, signal)
+        : modifyFiles(selection, action, destination, update),
+    )
       .then(() => {
-        setMessage('Deleted all files successfully!')
-        setOverlay('')
-        fetchFiles()
+        if (removed.length) setDeleting(current => current.filter(file => !removed.includes(file)))
+        const target =
+          action === 'compress' ? parentPath(archive) : action === 'delete' ? path : destination
+        refreshAffectedFolder(normalisePath(target || '/'))
       })
-      .catch(console.error) // Should not be called, ideally.
+      .catch(console.error)
   }
+
   const handleFilesUpload = (files: FileList): void => {
-    if (overlay) return // TODO: Allow multiple file uploads/mass actions simultaneously in future.
-    ;(async () => {
-      for (const file of files) {
-        setOverlay({ text: `Uploading ${file.name} to ${path}`, progress: 0 })
-        // Save the file.
+    if (!files.length) return
+    // Snapshot the FileList before another selection or drop replaces it.
+    const uploads = Array.from(files, file =>
+      run('upload', `Uploading ${file.name} to ${path}`, async update => {
         const formData = new FormData()
         formData.append('upload', file, file.name)
-        const r = await uploadFormData(
+        const response = await uploadFormData(
           `${ip}/server/${server}/file?path=${euc(path)}`,
           formData,
-          progress => {
-            setOverlay({ text: `Uploading ${file.name} to ${path}`, progress: progress * 100 })
-          },
+          progress => update(progress * 100),
         )
-        if (r.status !== 200) {
-          const { error } = JSON.parse(r.body) as { error?: string }
-          setMessage(`Error uploading ${file.name}: ${error ?? 'Unknown Error'}`)
+        if (response.status !== 200) {
+          const { error } = JSON.parse(response.body) as { error?: string }
+          throw new Error(error ?? 'Upload failed!')
         }
-        setOverlay('')
-      }
-      setMessage('Uploaded all files successfully!')
-      if (path === prevPath.current) fetchFiles() // prevPath is current path after useEffect call.
-    })().catch((e: unknown) => {
-      console.error(e)
-      setOverlay('')
-      setMessage(`Failed to upload files: ${errorMessage(e)}`)
-    })
+      }),
+    )
+    Promise.all(uploads)
+      .then(() => refreshAffectedFolder())
+      .catch(console.error)
   }
   // Single file logic.
   const handleDeleteMenuButton = (): void => {
@@ -493,7 +493,13 @@ const FileManager = (props: {
         </Paper>
       ) : (
         <Paper
-          style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column' }}
+          style={{
+            padding: 20,
+            paddingBottom: tasks.length ? 56 : 20,
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
           onDragOver={e => {
             e.stopPropagation()
             e.preventDefault()
@@ -534,7 +540,7 @@ const FileManager = (props: {
             )}
             <Tooltip title='Reload'>
               <span>
-                <IconButton disabled={fetching} onClick={fetchFiles}>
+                <IconButton disabled={fetching} onClick={() => fetchFiles()}>
                   <Replay />
                 </IconButton>
               </span>
@@ -563,7 +569,7 @@ const FileManager = (props: {
               </span>
             </Tooltip>
             <div style={{ paddingRight: 5 }} />
-            <UploadButton disabled={!!overlay} uploadFiles={handleFilesUpload} />
+            <UploadButton uploadFiles={handleFilesUpload} />
             {fetching && (
               <>
                 <div style={{ paddingRight: 5 }} />
@@ -652,13 +658,7 @@ const FileManager = (props: {
       )}
       {massActionDialogOpen && (
         <MassActionDialog
-          ky={ky}
-          path={path}
-          server={server ?? ''}
-          files={filesSelected}
-          reload={fetchFiles}
-          setOverlay={setOverlay}
-          setMessage={setMessage}
+          onSubmit={handleMassAction}
           operation={massActionDialogOpen}
           handleClose={() => {
             setMassActionMenuOpen(null)
@@ -673,23 +673,15 @@ const FileManager = (props: {
           anchorEl={massActionMenuOpen}
           onClose={() => setMassActionMenuOpen(null)}
         >
-          <MenuItem onClick={() => setMassActionDialogOpen('move')} disabled={!!overlay}>
-            Move
-          </MenuItem>
-          <MenuItem onClick={() => setMassActionDialogOpen('copy')} disabled={!!overlay}>
-            Copy
-          </MenuItem>
+          <MenuItem onClick={() => setMassActionDialogOpen('move')}>Move</MenuItem>
+          <MenuItem onClick={() => setMassActionDialogOpen('copy')}>Copy</MenuItem>
           <MenuItem
-            onClick={() => {
-              handleFilesDelete().catch(console.error)
-            }}
-            disabled={!!overlay}
+            disabled={filesSelected.some(file => deleting.includes(path + file))}
+            onClick={() => handleMassAction('delete')}
           >
             Delete
           </MenuItem>
-          <MenuItem onClick={() => setMassActionDialogOpen('compress')} disabled={!!overlay}>
-            Compress
-          </MenuItem>
+          <MenuItem onClick={() => setMassActionDialogOpen('compress')}>Compress</MenuItem>
         </Menu>
       )}
       {selectedFile && (
@@ -697,7 +689,9 @@ const FileManager = (props: {
           <MenuItem onClick={() => setModifyFileDialogOpen('rename')}>Rename</MenuItem>
           <MenuItem onClick={() => setModifyFileDialogOpen('move')}>Move</MenuItem>
           <MenuItem onClick={() => setModifyFileDialogOpen('copy')}>Copy</MenuItem>
-          <MenuItem onClick={handleDeleteMenuButton}>Delete</MenuItem>
+          <MenuItem disabled={deleting.includes(path + menuOpen)} onClick={handleDeleteMenuButton}>
+            Delete
+          </MenuItem>
           {!selectedFile.folder && <MenuItem onClick={handleDownloadMenuButton}>Download</MenuItem>}
           {!selectedFile.folder && archiveRegex.test(selectedFile.name) && (
             <MenuItem onClick={handleDecompressMenuButton}>Decompress</MenuItem>
@@ -705,7 +699,7 @@ const FileManager = (props: {
         </Menu>
       )}
       {message && <Message message={message} setMessage={setMessage} />}
-      {overlay && <Overlay display={overlay} />}
+      {tasks.length > 0 && <Overlay tasks={tasks} dismiss={dismiss} hidden={!!file} />}
     </>
   )
 }
