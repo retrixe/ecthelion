@@ -113,7 +113,10 @@ const SettingsLayout = (
           </SwipeableDrawer>
         )}
         <SettingsContainer
-          style={{ marginLeft: drawerVariant === 'permanent' && props.loggedIn ? '200px' : 0 }}
+          style={{
+            marginLeft: drawerVariant === 'permanent' && props.loggedIn ? '200px' : 0,
+            paddingInline: drawerVariant === 'temporary' ? 0 : undefined,
+          }}
         >
           {props.children}
         </SettingsContainer>
